@@ -160,4 +160,16 @@ cython_debug/
 #.idea/
 
 .ruff_cache/
-*.zip
+*.zip# experiment data and artifacts
+data/*.npy
+data/*.pt
+data/*.gz
+data/TinyStoriesV2-GPT4-*.txt
+data/owt_train.txt
+data/owt_valid.txt
+
+# assignment docs and internal notes
+cs336_assignment1_basics*.pdf
+cs336_assignment1_basics*.docx
+CS336_Agent_Handoff.md
+demo_*.py

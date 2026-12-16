@@ -1,50 +1,74 @@
-# CS336 Spring 2025 Assignment 1: Basics
+# CS336 Assignment 1: Basics
 
-For a full description of the assignment, see the assignment handout at
-[cs336_assignment1_basics.pdf](./cs336_assignment1_basics.pdf)
+Stanford CS336（Spring 2026）Assignment 1: Basics 的完成版本，包含
+byte-level BPE tokenizer、Transformer 语言模型、交叉熵损失与 AdamW 优化器、
+训练与序列化流程的实现，以及 TinyStories 上的训练和消融实验。
 
-If you see any issues with the assignment handout or code, please feel free to
-raise a GitHub issue or open a pull request with a fix.
+## 环境
 
-## Setup
+- 项目用 uv 管理依赖，`uv run pytest` 跑测试。
+- 本地开发环境为 Windows + WSL2，Python 3.12，PyTorch 2.11.0+cu130，
+  NVIDIA RTX 5070 Ti Laptop GPU。
+- 也支持 Windows 原生 conda 环境，脚本统一从仓库根目录用
+  `python -m scripts.<名称>` 启动。
 
-### Environment
-We manage our environments with `uv` to ensure reproducibility, portability, and ease of use.
-Install `uv` [here](https://github.com/astral-sh/uv#installation) (recommended), or run `pip install uv`/`brew install uv`.
-We recommend reading a bit about managing projects in `uv` [here](https://docs.astral.sh/uv/guides/projects/#managing-dependencies) (you will not regret it!).
+## 新增与修改的文件
 
-You can now run any code in the repo using
+### 修改（在 starter 代码中补全实现）
+
+| 文件 | 内容 |
+| --- | --- |
+| cs336_basics/bpe.py | BPE 训练，pair 到 word 的倒排索引加速 |
+| cs336_basics/tokenizer.py | encode/decode，支持 special tokens |
+| cs336_basics/models.py | Linear、Embedding、SiLU、SwiGLU、RMSNorm、ScaledDotProductAttention、RoPE、MultiHeadSelfAttention、TransformerBlock、TransformerLM |
+| cs336_basics/nn_utils.py | softmax、cross_entropy、梯度裁剪 |
+| cs336_basics/optimizer.py | AdamW、cosine 学习率调度 |
+| cs336_basics/data.py | 数据加载与 get_batch |
+| cs336_basics/serialization.py | 模型与 optimizer 状态的保存和加载 |
+| tests/adapters.py | 把测试套件接入上述实现 |
+
+### 新增
+
+| 文件 | 内容 |
+| --- | --- |
+| scripts/train_bpe.py | 训练 BPE 并保存 vocab.json / merges.txt |
+| scripts/tokenize_data.py | 用训练好的 tokenizer 给语料编码成 npy |
+| scripts/train.py | TinyStories Transformer LM 训练主脚本 |
+| scripts/generate.py | 用 checkpoint 采样生成文本 |
+| scripts/tokenizer_experiments.py | tokenizer 实验（bytes/token、吞吐） |
+| scripts/lr_tuning.py | 学习率稳定性的 toy 实验 |
+| scripts/run_ablation.py | 消融实验（无 RMSNorm、post-norm、无 RoPE、ReLU） |
+| data/vocab.json | TinyStories 10K BPE 词表，含 `<|endoftext|>`（在 5M 子样本上训练） |
+| data/merges.txt | 对应的 BPE merge 规则 |
+
+## 运行示例
+
 ```sh
-uv run <python_file_path>
-```
-and the environment will be automatically solved and activated when necessary.
+# BPE 训练
+python -m scripts.train_bpe <语料路径> 10000 --vocab-out data/vocab.json --merges-out data/merges.txt
 
-### Run unit tests
+# 数据编码
+python -m scripts.tokenize_data data/TinyStoriesV2-GPT4-train.txt data/vocab.json data/merges.txt data/tinystories_train.npy
 
+# 训练
+python -m scripts.train --train-data data/tinystories_train.npy --val-data data/tinystories_valid.npy --save-path data/tinystories_local.pt
 
-```sh
-uv run pytest
-```
-
-Initially, all tests should fail with `NotImplementedError`s.
-To connect your implementation to the tests, complete the
-functions in [./tests/adapters.py](./tests/adapters.py).
-
-### Download data
-Download the TinyStories data and a subsample of OpenWebText
-
-``` sh
-mkdir -p data
-cd data
-
-wget https://huggingface.co/datasets/roneneldan/TinyStories/resolve/main/TinyStoriesV2-GPT4-train.txt
-wget https://huggingface.co/datasets/roneneldan/TinyStories/resolve/main/TinyStoriesV2-GPT4-valid.txt
-
-wget https://huggingface.co/datasets/stanford-cs336/owt-sample/resolve/main/owt_train.txt.gz
-gunzip owt_train.txt.gz
-wget https://huggingface.co/datasets/stanford-cs336/owt-sample/resolve/main/owt_valid.txt.gz
-gunzip owt_valid.txt.gz
-
-cd ..
+# 生成
+python -m scripts.generate --checkpoint data/tinystories_local.pt --vocab data/vocab.json --merges data/merges.txt
 ```
 
+## 测试
+
+`uv run pytest` 全部通过（47 passed，1 xfailed 是设计内的内存用例）。
+
+## 主要结果
+
+- 标准 TinyStories 训练（batch 32，40000 iters）最终 train loss 0.7164，
+  val loss 0.7497（目标不高于 1.45），模型参数量 22.70M。
+- 学习率扫描（低资源 4883 iters）在 5e-4 取得最优 val 0.9600，从 5e-6 到
+  5e-2 呈现完整 U 形，梯度裁剪 1.0 下全程无发散。
+- batch size 16 / 32 / 64 / 128（学习率按 batch 线性缩放）的 val loss 为
+  0.9483 / 0.9600 / 0.9165 / 0.9563。
+- 消融实验显示去掉全部 RMSNorm 对最终损失影响很小（val 0.9482），
+  post-norm 与 pre-norm 相当（0.9552 对 0.9600），去掉 RoPE 明显变差
+  （val 1.0368），SwiGLU 换 ReLU 略差（val 0.9735）。
