@@ -26,7 +26,9 @@ def main() -> None:
         json.dump(vocab_json, f, ensure_ascii=False)
     with open(args.merges_out, "w", encoding="utf-8") as f:
         for pair in merges:
-            f.write(" ".join(str(b) for b in pair[0] + pair[1]) + "\n")
+            left = " ".join(str(b) for b in pair[0])
+            right = " ".join(str(b) for b in pair[1])
+            f.write(f"{left}|{right}\n")
     print(f"完成：vocab 大小 {len(vocab)}，merges 数 {len(merges)}")
     print(f"已写入 {args.vocab_out} 和 {args.merges_out}")
 

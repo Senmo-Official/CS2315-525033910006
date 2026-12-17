@@ -40,12 +40,17 @@ class Tokenizer:
         with open(vocab_path, encoding="utf-8") as f:
             vocab_json = json.load(f)
         vocab = {int(token_id): bytes(token_bytes) for token_id, token_bytes in vocab_json.items()}
-        # merges.txt 每行是空格分隔的字节整数，例如 "104 101"
+        # merges.txt 每行是一对 token，用 "|" 分隔；每个 token 是空格分隔的字节整数。
+        # 例如 "32 116|104 101" 表示合并 (b" t", b"he")。
+        # 必须用显式分隔符：只按空格拆会把多字节 token 的合并行拆散成单字节。
+        merges: list[tuple[bytes, bytes]] = []
         with open(merges_path, encoding="utf-8") as f:
-            merges = [
-                tuple(bytes([int(b)]) for b in line.rstrip().split())
-                for line in f
-            ]
+            for line in f:
+                left, right = line.rstrip().split("|")
+                merges.append((
+                    bytes(int(b) for b in left.split()),
+                    bytes(int(b) for b in right.split()),
+                ))
         return cls(vocab, merges, special_tokens)
 
     def encode(self, text: str) -> list[int]:
