@@ -78,4 +78,5 @@ python -m scripts.generate --checkpoint data/tinystories_local.pt --vocab data/v
 - FlashAttention 对比：数值一致（最大绝对误差 2.98e-7），seq 128--1024 下注意力
   fwd+bwd 加速 1.62x--3.44x，端到端训练快 22%（231s 对 295s，损失基本持平）。
 - tokenizer：TinyStories 10K 词表与 OWT 32K 词表同域编码分别为 4.09 / 4.47
-  bytes/token，单进程编码吞吐约 1 MB/s。
+  bytes/token（跨域 3.33 / 3.98），单进程编码吞吐约 1 MB/s（本机 Windows
+  1.1--1.6 MB/s，云端 vCPU 0.90 MB/s）。
