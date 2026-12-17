@@ -173,3 +173,11 @@ cs336_assignment1_basics*.pdf
 cs336_assignment1_basics*.docx
 CS336_Agent_Handoff.md
 demo_*.py
+
+# report build artifacts (PDF goes to Canvas, tex stays local)
+report.tex
+report.pdf
+report.aux
+report.out
+report.toc
+
